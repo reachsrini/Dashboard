@@ -4,6 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Login</title>
+    <script src="https://accounts.google.com/gsi/client" async defer></script>
     <style>
         * {
             margin: 0;
@@ -226,6 +227,55 @@
             border-color: #667eea;
         }
 
+        .google-signin-btn {
+            width: 100%;
+            display: flex;
+            justify-content: center;
+            margin-top: 10px;
+        }
+
+        .google-signin-btn > div {
+            width: 100% !important;
+        }
+
+        #g_id_onload {
+            width: 100%;
+        }
+
+        .setup-info {
+            background-color: #e3f2fd;
+            color: #1565c0;
+            padding: 15px;
+            border-radius: 5px;
+            margin-bottom: 20px;
+            font-size: 13px;
+            border-left: 4px solid #1565c0;
+            display: none;
+        }
+
+        .setup-info h4 {
+            margin-bottom: 8px;
+            margin-top: 0;
+            font-size: 14px;
+        }
+
+        .setup-info ol {
+            margin: 8px 0;
+            padding-left: 20px;
+        }
+
+        .setup-info li {
+            margin-bottom: 5px;
+        }
+
+        .setup-info code {
+            background-color: rgba(0,0,0,0.1);
+            padding: 2px 6px;
+            border-radius: 3px;
+            font-family: monospace;
+            font-size: 12px;
+        }
+
         @media (max-width: 480px) {
             .login-container {
                 padding: 30px 20px;
@@ -287,14 +337,97 @@
 
         <div class="social-login">
             <p>Or continue with</p>
-            <div class="social-buttons">
-                <button type="button" class="social-btn">Google</button>
-                <button type="button" class="social-btn">GitHub</button>
+            <div class="setup-info" id="setupInfo">
+                <h4>⚙️ Setup Required</h4>
+                <ol>
+                    <li>Go to <a href="https://console.cloud.google.com" target="_blank" style="color: #1565c0;">Google Cloud Console</a></li>
+                    <li>Create a new project or select existing one</li>
+                    <li>Enable "Google+ API"</li>
+                    <li>Create OAuth 2.0 Client ID (Web application)</li>
+                    <li>Add authorized JavaScript origins:
+                        <div style="margin-top: 5px;">
+                            <code>http://localhost:8000</code><br>
+                            <code>http://127.0.0.1:8000</code><br>
+                            <code>Your domain here</code>
+                        </div>
+                    </li>
+                    <li>Replace <code>YOUR_GOOGLE_CLIENT_ID</code> below with your Client ID</li>
+                </ol>
+            </div>
+            <div class="google-signin-btn">
+                <div id="g_id_onload"
+                     data-client_id="YOUR_GOOGLE_CLIENT_ID"
+                     data-callback="handleCredentialResponse">
+                </div>
+                <div class="g_id_signin" data-type="standard"></div>
+            </div>
+            <div class="social-buttons" style="margin-top: 15px;">
+                <button type="button" class="social-btn" id="githubBtn">GitHub</button>
             </div>
         </div>
     </div>
 
     <script>
+        // Check if Google Client ID is configured
+        window.addEventListener('DOMContentLoaded', function() {
+            const clientId = document.getElementById('g_id_onload').getAttribute('data-client_id');
+            const setupInfo = document.getElementById('setupInfo');
+            
+            if (clientId === 'YOUR_GOOGLE_CLIENT_ID') {
+                setupInfo.style.display = 'block';
+            } else {
+                setupInfo.style.display = 'none';
+                // Initialize Google Sign-In when DOM is loaded and client ID is set
+                if (window.google && window.google.accounts) {
+                    window.google.accounts.id.initialize({
+                        client_id: clientId,
+                        callback: handleCredentialResponse
+                    });
+                    window.google.accounts.id.renderButton(
+                        document.querySelector('.g_id_signin'),
+                        { theme: 'outline', size: 'large', width: '100%' }
+                    );
+                }
+            }
+        });
+
+        // Handle Google Sign-In response
+        function handleCredentialResponse(response) {
+            const token = response.credential;
+            
+            // Decode JWT to get user info (without verification - for demo purposes)
+            const base64Url = token.split('.')[1];
+            const base64 = base64Url.replace(/-/g, '+').replace(/_/g, '/');
+            const jsonPayload = decodeURIComponent(atob(base64).split('').map(function(c) {
+                return '%' + ('00' + c.charCodeAt(0).toString(16)).slice(-2);
+            }).join(''));
+            
+            const userData = JSON.parse(jsonPayload);
+            
+            console.log('Google Sign-In User Data:', userData);
+            
+            // Show success message with user info
+            showGoogleLoginSuccess(userData);
+        }
+
+        function showGoogleLoginSuccess(userData) {
+            const successMessage = document.getElementById('successMessage');
+            successMessage.innerHTML = `
+                <strong>✓ Google Login Successful!</strong><br>
+                Welcome, ${userData.name}!<br>
+                <small>Email: ${userData.email}</small>
+            `;
+            successMessage.style.display = 'block';
+            
+            // Log the user data (in a real app, you'd send this to your backend)
+            console.log('User logged in via Google:', {
+                name: userData.name,
+                email: userData.email,
+                picture: userData.picture,
+                email_verified: userData.email_verified
+            });
+        }
+
         // Form validation and submission
         const loginForm = document.getElementById('loginForm');
         const errorMessage = document.getElementById('errorMessage');
@@ -356,7 +489,7 @@
         }
 
         function showSuccess(message) {
-            successMessage.textContent = message;
+            successMessage.innerHTML = message;
             successMessage.style.display = 'block';
         }
 
@@ -369,12 +502,10 @@
             }
         });
 
-        // Prevent form submission on social buttons
-        document.querySelectorAll('.social-btn').forEach(btn => {
-            btn.addEventListener('click', function(e) {
-                e.preventDefault();
-                alert('Social login not implemented in this static page');
-            });
+        // GitHub button
+        document.getElementById('githubBtn').addEventListener('click', function(e) {
+            e.preventDefault();
+            alert('GitHub login not implemented in this static page. You can integrate it using GitHub OAuth.');
         });
 
         // Prevent form submission on forgot password
